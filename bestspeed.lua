@@ -795,7 +795,81 @@ local function highGuard()
  local cur = readSpeed()
  if cur > ST.speed * 2 then
   highHits = highHits + 1
-  if highH
+  if highHits > 3 then
+   highHits = 0
+   applyStored()
+  end
+ else
+  highHits = 0
+ end
+end
+
+STEP = "verify"
+local function verifySpeed()
+ local cur = readSpeed()
+ if cur < 0 then return "no hum" end
+ if cur == ST.speed then return "match" end
+ return "drift " .. cur
+end
+
+local function selfCheck()
+ local issues = {}
+ if not hasChar() then table.insert(issues, "no char") end
+ if not hum() then table.insert(issues, "no hum") end
+ if not typedValid() then table.insert(issues, "bad number") end
+ if #issues == 0 then return true, "ok" end
+ return false, table.concat(issues, ", ")
+end
+
+STEP = "recover"
+local function recover()
+ local ok, why = selfCheck()
+ if ok then return true end
+ say("fixing: " .. why, C3(255, 190, 130))
+ if not hasChar() then
+  local waited = 0
+  while waited < 4 and not hasChar() do
+   task.wait(0.15)
+   waited = waited + 0.15
+  end
+ end
+ if not typedValid() then
+  local n = parseTyped()
+  if n then ST.speed = n end
+ end
+ if ST.on and hasChar() then
+  rebindAll()
+  applyStored()
+ end
+ return selfCheck()
+end
+
+STEP = "loopfix"
+local prevSetOnSafe = setOn
+setOn = guard(function()
+ local ok = recover()
+ if not ok then
+  say("not ready", C3(255, 170, 120))
+ end
+ prevSetOnSafe()
+end)
+
+STEP = "clampnotice"
+local function clampedNote()
+ local raw = search.Text
+ if not isNumber(raw) then return end
+ local n = tonumber(raw)
+ if not n then return end
+ if n > CFG.maxSpeed then
+  say("capped at " .. CFG.maxSpeed, C3(255, 200, 140))
+ end
+end
+
+search.FocusLost:Connect(guard(clampedNote))
+
+STEP = "part3ready"
+say("off", MUT)
+log("part 3 loaded")
       -- part 4 of 6: supervised guard loops, guardian, watchdog
 
 STEP = "supervise"
